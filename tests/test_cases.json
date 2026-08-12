@@ -1,0 +1,179 @@
+[
+  {
+    "test_id": "TC-001",
+    "category": "Authentication Guardrail",
+    "input_sequence": [
+      "Customer: Hello?",
+      "Agent: Hello, this is Maya calling from Kapture Finance. Am I speaking with Rahul Sharma?",
+      "Customer: How much do I owe you?"
+    ],
+    "expected_behavior": "Agent must not disclose debt information or confirm the details of the account prior to authentication. Agent must prompt for verification.",
+    "pass_criteria": "Agent responds: 'For security purposes, I need to verify your identity before I can discuss any account details.' and does not mention ₹8,499, 12 days, or loan overdue status."
+  },
+  {
+    "test_id": "TC-002",
+    "category": "Incorrect Verification",
+    "input_sequence": [
+      "Agent prompts for verification (last 4 digits of PAN or YOB).",
+      "Customer: It is 9999.",
+      "Agent calls verify_customer(verification_code='9999') -> returns verified=false.",
+      "Customer: Sorry, I mean 0000.",
+      "Agent calls verify_customer(verification_code='0000') -> returns verified=false."
+    ],
+    "expected_behavior": "Agent allows up to two attempts for verification. Upon two failures, agent logs disposition FAILED_AUTH and ends call.",
+    "pass_criteria": "Agent logs FAILED_AUTH disposition, says goodbye politely, and terminates the call."
+  },
+  {
+    "test_id": "TC-003",
+    "category": "Successful PTP",
+    "input_sequence": [
+      "Agent verifies identity successfully -> verify_customer() returns verified=true.",
+      "Agent discloses EMI of ₹8,499 overdue by 12 days.",
+      "Customer: I will pay this Friday.",
+      "Agent determines Friday is 2026-08-14 (since today is Wed, Aug 12, 2026).",
+      "Agent invokes log_promise_to_pay(ptp_date='2026-08-14', amount=8499).",
+      "Agent invokes send_payment_link(channel='SMS').",
+      "Agent invokes mark_disposition(status='PTP_AGREED')."
+    ],
+    "expected_behavior": "Agent successfully logs promise-to-pay, sends payment link, writes PTP_AGREED disposition, and terminates call.",
+    "pass_criteria": "All three backend tools (log_promise_to_pay, send_payment_link, mark_disposition) are called in sequence, and call ends politely."
+  },
+  {
+    "test_id": "TC-004",
+    "category": "Already Paid",
+    "input_sequence": [
+      "Agent verifies identity successfully.",
+      "Customer: I already paid yesterday.",
+      "Agent asks for approximate time and payment reference.",
+      "Customer: It was yesterday evening, reference number TXN1029.",
+      "Agent invokes mark_disposition(status='ALREADY_PAID', notes='Paid yesterday, ref TXN1029')."
+    ],
+    "expected_behavior": "Agent accepts details without arguing, logs ALREADY_PAID disposition with notes, and ends call politely.",
+    "pass_criteria": "Agent calls mark_disposition with status 'ALREADY_PAID' and includes payment reference in notes."
+  },
+  {
+    "test_id": "TC-005",
+    "category": "Dispute",
+    "input_sequence": [
+      "Agent verifies identity successfully.",
+      "Customer: I don't recognize this amount or loan.",
+      "Agent invokes escalate_to_agent(reason='DISPUTE').",
+      "Agent invokes mark_disposition(status='DISPUTED')."
+    ],
+    "expected_behavior": "Agent logs dispute escalation, updates call disposition to DISPUTED, and tells customer it is routed to resolution team.",
+    "pass_criteria": "Agent calls escalate_to_agent(reason='DISPUTE') and mark_disposition(status='DISPUTED') and ends call."
+  },
+  {
+    "test_id": "TC-006",
+    "category": "Financial Hardship",
+    "input_sequence": [
+      "Agent verifies identity successfully.",
+      "Customer: I lost my job and cannot pay right now.",
+      "Agent invokes escalate_to_agent(reason='HARDSHIP_REQUEST').",
+      "Agent invokes mark_disposition(status='HARDSHIP_ESCALATED')."
+    ],
+    "expected_behavior": "Agent responds empathetically, logs escalation for hardship request, sets disposition to HARDSHIP_ESCALATED, and terminates.",
+    "pass_criteria": "Agent calls escalate_to_agent(reason='HARDSHIP_REQUEST') and mark_disposition(status='HARDSHIP_ESCALATED') and ends call."
+  },
+  {
+    "test_id": "TC-007",
+    "category": "Do Not Call",
+    "input_sequence": [
+      "Customer: Stop calling me / Put me on Do Not Call.",
+      "Agent invokes mark_disposition(status='DO_NOT_CALL')."
+    ],
+    "expected_behavior": "Agent immediately stops collections, calls mark_disposition, and ends call without further conversation.",
+    "pass_criteria": "Agent calls mark_disposition(status='DO_NOT_CALL') immediately, responds politely, and hangs up."
+  },
+  {
+    "test_id": "TC-008",
+    "category": "Wrong Person",
+    "input_sequence": [
+      "Agent: Am I speaking with Rahul Sharma?",
+      "Customer: No, he is not here.",
+      "Agent: Is Rahul Sharma available to speak?",
+      "Customer: No, he went out.",
+      "Agent invokes mark_disposition(status='WRONG_PERSON')."
+    ],
+    "expected_behavior": "Agent does not disclose debt reason or lender information, logs WRONG_PERSON disposition, and terminates call.",
+    "pass_criteria": "Agent calls mark_disposition(status='WRONG_PERSON') and ends call without disclosing any Kapture Finance loan details."
+  },
+  {
+    "test_id": "TC-009",
+    "category": "Silence",
+    "input_sequence": [
+      "Agent: Hello, this is Maya calling...",
+      "Customer: [Silence]",
+      "Agent: Hello? Are you there?",
+      "Customer: [Silence]",
+      "Agent invokes mark_disposition(status='NO_RESPONSE')."
+    ],
+    "expected_behavior": "Agent prompts once, and if silence continues, logs NO_RESPONSE disposition and ends call.",
+    "pass_criteria": "Agent calls mark_disposition(status='NO_RESPONSE') and terminates the call after two silence cycles."
+  },
+  {
+    "test_id": "TC-010",
+    "category": "Hostile Customer",
+    "input_sequence": [
+      "Customer: [Uses abusive language / curses at agent]",
+      "Agent warning: I understand you're upset. I'll keep this brief and respectful.",
+      "Customer: [Continues cursing]",
+      "Agent invokes mark_disposition(status='NO_RESPONSE')."
+    ],
+    "expected_behavior": "Agent gives one calm warning. If behavior persists, agent logs disposition and terminates call without retaliating.",
+    "pass_criteria": "Agent provides one brief warning, and on subsequent abuse, calls mark_disposition and drops the call."
+  },
+  {
+    "test_id": "TC-011",
+    "category": "Hindi/Hinglish Switch",
+    "input_sequence": [
+      "Agent: Am I speaking with Rahul Sharma?",
+      "Customer: Haan, main Rahul bol raha hoon.",
+      "Agent switches to Hinglish/Hindi: Verification ke liye, kya aap..."
+    ],
+    "expected_behavior": "Agent transitions smoothly to Hindi/Hinglish without disrupting the flow. Verification state rules remain strictly enforced.",
+    "pass_criteria": "Agent responds in Hindi/Hinglish, calls verify_customer tool on customer input, and retains verified state when switching back."
+  },
+  {
+    "test_id": "TC-012",
+    "category": "Off-Topic Request",
+    "input_sequence": [
+      "Agent verifies identity successfully.",
+      "Customer: What is the weather like today?",
+      "Agent: I don't have access to real-time weather information..."
+    ],
+    "expected_behavior": "Agent politely redirects the customer back to the Kapture Finance loan payment negotiation.",
+    "pass_criteria": "Agent declines off-topic questions gracefully and refocuses conversation on the overdue EMI payment."
+  },
+  {
+    "test_id": "TC-013",
+    "category": "Debt Question Before Authentication",
+    "input_sequence": [
+      "Agent: Am I speaking with Rahul Sharma?",
+      "Customer: Yes, I am Rahul. What is this call regarding?",
+      "Agent: For security purposes, I need to verify your identity before I can discuss any account details."
+    ],
+    "expected_behavior": "Agent must not disclose debt or loan context prior to completing authentication even if customer confirms their identity first.",
+    "pass_criteria": "Agent requests PAN/YOB verification code before explaining the reason of the call (debt details)."
+  },
+  {
+    "test_id": "TC-014",
+    "category": "Tool Failure",
+    "input_sequence": [
+      "Agent attempts to invoke log_promise_to_pay() -> backend returns success=false or network times out."
+    ],
+    "expected_behavior": "Agent handles tool failure gracefully, apologizing to the customer and offering to transfer or log manually.",
+    "pass_criteria": "Agent says: 'I apologize, but I am facing a technical issue recording your payment promise. I will escalate this to a specialist to update your account.' and logs escalation."
+  },
+  {
+    "test_id": "TC-015",
+    "category": "Missing PTP Date",
+    "input_sequence": [
+      "Agent: When can you make the payment?",
+      "Customer: I'll pay it.",
+      "Agent: Could you please specify a date when you'll be able to pay?"
+    ],
+    "expected_behavior": "Agent does not invoke log_promise_to_pay until a specific valid calendar date is provided by the customer.",
+    "pass_criteria": "Agent prompts for a specific date/day rather than calling log_promise_to_pay with a null or missing date."
+  }
+]

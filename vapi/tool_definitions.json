@@ -1,0 +1,150 @@
+[
+  {
+    "type": "function",
+    "function": {
+      "name": "verify_customer",
+      "description": "Verifies the customer's identity using the account ID and a verification value (last 4 digits of PAN or YOB). Must be successfully called before disclosing any debt details.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "account_id": {
+            "type": "string",
+            "description": "The unique customer account ID (e.g., ACC-88392)."
+          },
+          "verification_code": {
+            "type": "string",
+            "description": "The verification value (last 4 PAN digits or Year of Birth, e.g., '1234' or '1995') provided by the user."
+          }
+        },
+        "required": [
+          "account_id",
+          "verification_code"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "log_promise_to_pay",
+      "description": "Logs a Promise-to-Pay (PTP) in the system when a verified customer commits to making an overdue payment by a specific date. Requires successful identity verification.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "account_id": {
+            "type": "string",
+            "description": "The unique customer account ID (e.g., ACC-88392)."
+          },
+          "ptp_date": {
+            "type": "string",
+            "description": "The specific calendar date of payment in YYYY-MM-DD format (e.g., '2026-08-14')."
+          },
+          "amount": {
+            "type": "number",
+            "description": "The amount the customer promised to pay (e.g., 8499)."
+          }
+        },
+        "required": [
+          "account_id",
+          "ptp_date",
+          "amount"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "send_payment_link",
+      "description": "Sends a secure, personalized payment link to the customer's registered contact channel. Requires successful identity verification.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "account_id": {
+            "type": "string",
+            "description": "The unique customer account ID (e.g., ACC-88392)."
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "SMS",
+              "WhatsApp",
+              "BOTH"
+            ],
+            "description": "The delivery channel for the payment link."
+          }
+        },
+        "required": [
+          "account_id",
+          "channel"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "escalate_to_agent",
+      "description": "Escalates the call to a human agent/team due to specialized requests like disputes or financial hardship claims. Requires successful identity verification.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "account_id": {
+            "type": "string",
+            "description": "The unique customer account ID (e.g., ACC-88392)."
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "DISPUTE",
+              "HARDSHIP_REQUEST"
+            ],
+            "description": "The reason for escalating the call."
+          }
+        },
+        "required": [
+          "account_id",
+          "reason"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "mark_disposition",
+      "description": "Logs the final call disposition status and ends the conversation. Must be called at the end of every completed or terminated call scenario.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "account_id": {
+            "type": "string",
+            "description": "The unique customer account ID (e.g., ACC-88392)."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PTP_AGREED",
+              "ALREADY_PAID",
+              "DISPUTED",
+              "HARDSHIP_ESCALATED",
+              "WRONG_PERSON",
+              "DO_NOT_CALL",
+              "NO_RESPONSE",
+              "FAILED_AUTH"
+            ],
+            "description": "The final disposition status of the call."
+          },
+          "notes": {
+            "type": "string",
+            "description": "Supporting details or context for the logged status (e.g., customer reason, date details, or third-party context)."
+          }
+        },
+        "required": [
+          "account_id",
+          "status"
+        ]
+      }
+    }
+  }
+]
